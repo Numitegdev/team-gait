@@ -136,111 +136,75 @@ export async function createLoan(
   }
 
 
+  
   // ============================
-  // Ambil family code asset
+  // Ambil model asset
   // ============================
 
   const {
-
     data: assetModel,
-
     error: assetModelError,
-
   } = await supabase
-
     .from("asset_models")
-
     .select(`
       id,
+      name,
       family_code
     `)
-
-    .eq(
-      "id",
-      asset.model_id
-    )
-
+    .eq("id", asset.model_id)
     .single();
-
 
   if (assetModelError)
     throw assetModelError;
 
-
   if (!assetModel) {
-
     throw new Error(
       "Model asset tidak ditemukan."
     );
-
   }
-
-
-  if (!assetModel.family_code) {
-
-    throw new Error(
-      "Family code asset belum tersedia."
-    );
-
-  }
-
 
   // ============================
-  // Ambil harga dari pricing
+  // Ambil harga berdasarkan MODEL
   // ============================
 
   const {
-
     data: pricing,
-
     error: pricingError,
-
   } = await supabase
-
-    .from("asset_loan_pricings")
-
+    .from("asset_model_loan_pricings")
     .select(`
       id,
+      model_id,
       monthly_price,
       is_active
     `)
-
     .eq(
       "owner_company_id",
       payload.owner_company_id
     )
-
     .eq(
       "borrower_company_id",
       payload.borrower_company_id
     )
-
     .eq(
-      "family_code",
-      assetModel.family_code
+      "model_id",
+      assetModel.id
     )
-
     .eq(
       "is_active",
       true
     )
-
     .maybeSingle();
-
 
   if (pricingError)
     throw pricingError;
 
-
   if (!pricing) {
-
     throw new Error(
-
-      `Harga sewa untuk Family ${assetModel.family_code} antara PT pemilik dan PT peminjam belum diatur.`
-
+      `Harga sewa untuk Model ${assetModel.name} antara PT pemilik dan PT peminjam belum diatur.`
     );
-
   }
+
 
 
   // ============================
