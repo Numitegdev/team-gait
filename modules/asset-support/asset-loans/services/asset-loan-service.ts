@@ -1129,191 +1129,85 @@ if (search.trim()) {
   }
 
 
+  
   // ==========================================
   // Ambil semua model_id
   // ==========================================
 
-  const modelIds =
-    Array.from(
-      new Set(
-        loans
-
-          .map(
-            (loan) =>
-              loan.asset?.model_id
-          )
-
-          .filter(
-            (id) =>
-              id !== null &&
-              id !== undefined
-          )
-      )
-    );
-
+  const modelIds = Array.from(
+    new Set(
+      loans
+        .map((loan) => loan.asset?.model_id)
+        .filter(
+          (id) => id !== null && id !== undefined
+        )
+    )
+  );
 
   // ==========================================
-  // Ambil family_code
+  // Ambil pricing aktif berdasarkan MODEL
   // ==========================================
 
-  let modelFamilyMap =
-    new Map<number, string>();
+  const pricingMap = new Map<string, number>();
 
-
-  if (
-    modelIds.length > 0
-  ) {
-
+  if (modelIds.length > 0) {
     const {
-      data: models,
-      error: modelError,
-    } =
-      await supabase
-
-        .from("asset_models")
-
-        .select(`
-          id,
-          family_code
-        `)
-
-        .in(
-          "id",
-          modelIds
-        );
-
-
-    if (modelError) {
-      throw modelError;
-    }
-
-
-    for (
-      const model
-      of models ?? []
-    ) {
-
-      modelFamilyMap.set(
-        model.id,
-        model.family_code
-      );
-
-    }
-
-  }
-
-
-  // ==========================================
-  // Ambil pricing aktif
-  // ==========================================
-
-  const {
-    data: pricings,
-    error: pricingError,
-  } =
-    await supabase
-
-      .from("asset_loan_pricings")
-
+      data: pricings,
+      error: pricingError,
+    } = await supabase
+      .from("asset_model_loan_pricings")
       .select(`
         owner_company_id,
         borrower_company_id,
-        family_code,
+        model_id,
         monthly_price
       `)
+      .in("model_id", modelIds)
+      .eq("is_active", true);
 
-      .eq(
-        "is_active",
-        true
+    if (pricingError) {
+      throw pricingError;
+    }
+
+    // ==========================================
+    // Buat map pricing
+    // ==========================================
+
+    for (const pricing of pricings ?? []) {
+      const key =
+        `${pricing.owner_company_id}-${pricing.borrower_company_id}-${pricing.model_id}`;
+
+      pricingMap.set(
+        key,
+        Number(pricing.monthly_price)
       );
-
-
-  if (pricingError) {
-    throw pricingError;
+    }
   }
 
-
   // ==========================================
-  // Buat map pricing
+  // Pasang harga berdasarkan MODEL
   // ==========================================
 
-  const pricingMap =
-    new Map<
-      string,
-      number
-    >();
+  const result = loans.map((loan) => {
+    const modelId = loan.asset?.model_id;
 
-
-  for (
-    const pricing
-    of pricings ?? []
-  ) {
+    if (modelId === null || modelId === undefined) {
+      return {
+        ...loan,
+        monthly_price: null,
+      };
+    }
 
     const key =
-      `${pricing.owner_company_id}-${pricing.borrower_company_id}-${pricing.family_code}`;
+      `${loan.owner_company_id}-${loan.borrower_company_id}-${modelId}`;
 
+    const currentPrice = pricingMap.get(key);
 
-    pricingMap.set(
-      key,
-      Number(
-        pricing.monthly_price
-      )
-    );
-
-  }
-
-
-  // ==========================================
-  // Pasang harga terbaru
-  // ==========================================
-
-  const result =
-    loans.map(
-      (loan) => {
-
-        const modelId =
-          loan.asset?.model_id;
-
-
-        const familyCode =
-          modelId
-            ? modelFamilyMap.get(
-                modelId
-              )
-            : null;
-
-
-        if (
-          !familyCode
-        ) {
-
-          return loan;
-
-        }
-
-
-        const key =
-          `${loan.owner_company_id}-${loan.borrower_company_id}-${familyCode}`;
-
-
-        const currentPrice =
-          pricingMap.get(
-            key
-          );
-
-
-        return {
-
-          ...loan,
-
-          monthly_price:
-            currentPrice ??
-            null,
-
-        };
-
-      }
-    );
+    return {
+      ...loan,
+      monthly_price: currentPrice ?? null,
+    };
+  });
 
 
   return {
