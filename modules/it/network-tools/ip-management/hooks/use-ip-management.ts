@@ -253,11 +253,12 @@ const ispBackupOptions = [
 
   return {
 
-  devices:
-    paginatedDevices,
+  // Seluruh data IP aktif dari database
+  allDevices: devices,
 
-  fullDevices:
-    filteredDevices,
+  // Data untuk tampilan tabel dan export
+  devices: paginatedDevices,
+  fullDevices: filteredDevices,
 
   loading,
 
@@ -275,19 +276,16 @@ const ispBackupOptions = [
   setSelectedNetwork,
 
   loadDevices,
-
- 
   editDevice,
 
-
   selectedISPUtama,
-setSelectedISPUtama,
+  setSelectedISPUtama,
 
-selectedISPBackup,
-setSelectedISPBackup,
+  selectedISPBackup,
+  setSelectedISPBackup,
 
-ispUtamaOptions,
-ispBackupOptions,
+  ispUtamaOptions,
+  ispBackupOptions,
 
   rooms,
 };

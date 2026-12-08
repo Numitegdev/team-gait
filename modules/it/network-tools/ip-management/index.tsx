@@ -41,7 +41,7 @@ export default function IPManagementPage() {
   selectedNetwork,
   setSelectedNetwork,
 
-
+  allDevices,
   editDevice,
 
    selectedISPUtama,
@@ -62,8 +62,8 @@ export default function IPManagementPage() {
   const [editingDevice, setEditingDevice] =
     useState<Device | null>(null);
 
-  const usedIPs =
-  fullDevices.map(
+const usedIPs =
+  allDevices.map(
     (item) => item.ip_terkini
   );
 
@@ -151,25 +151,28 @@ rooms={rooms}
   
 />
 
-<IPManagementModal
-  open={showModal}
-  onClose={() =>
-    setShowModal(false)
-  }
-  editingDevice={editingDevice}
-  usedIPs={usedIPs}
-  existingDevices={fullDevices}
-  onSave={handleSave}
-  rooms={rooms}
+    <IPManagementModal
+      open={showModal}
+      onClose={() =>
+        setShowModal(false)
+      }
+      editingDevice={editingDevice}
+      usedIPs={usedIPs}
+  existingDevices={allDevices}
+      
+      onSave={handleSave}
+      rooms={rooms}
 
-  assetLocationName={
-    editingDevice?.asset?.[0]?.location?.name ?? null
-  }
+      assetLocationName={
+        editingDevice?.asset?.[0]?.location?.name ?? null
+      }
 
-  isAssetLinked={
-    !!editingDevice?.asset?.[0]?.id
-  }
-/>
+      isAssetLinked={
+        !!editingDevice?.asset?.[0]?.id
+      }
+
+      
+    />
     </div>
 
   );
