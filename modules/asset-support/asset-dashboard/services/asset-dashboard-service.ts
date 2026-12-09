@@ -28,6 +28,13 @@ export interface AssetDashboardAsset {
   }[] | null;
 }
 
+export interface AssetDashboardModel {
+  model_id: number;
+  model_name: string;
+  family_code: string;
+  total: number;
+}
+
 export interface AssetDashboardActiveLoan {
   id: number;
   asset_id: number;
@@ -381,6 +388,45 @@ export async function getAssetDashboardByFamily(
     (a, b) => b.total - a.total
   );
 }
+
+export async function getAssetDashboardByModel(
+  companyId?: number | null
+): Promise<AssetDashboardModel[]> {
+  const assets = await getAssetDashboardAssets(companyId);
+
+  const modelMap = new Map<number, AssetDashboardModel>();
+
+  for (const asset of assets) {
+    const model = Array.isArray(asset.model)
+      ? asset.model[0]
+      : asset.model;
+
+    if (!model?.id || !model.name) continue;
+
+    const modelId = Number(model.id);
+
+    const existing = modelMap.get(modelId);
+
+    if (existing) {
+      existing.total += 1;
+    } else {
+      modelMap.set(modelId, {
+        model_id: modelId,
+        model_name: model.name,
+        family_code: model.family_code,
+        total: 1,
+      });
+    }
+  }
+
+  return Array.from(modelMap.values()).sort(
+    (a, b) =>
+      b.total - a.total ||
+      a.model_name.localeCompare(b.model_name)
+  );
+}
+
+
 
 export async function getAssetDashboardLoanedAssets(
   companyId?: number | null

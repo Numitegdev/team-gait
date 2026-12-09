@@ -23,15 +23,46 @@ import {
 import {
   getAssetDashboardSummary,
   getAssetDashboardByCompany,
-  getAssetDashboardByFamily,
+  getAssetDashboardByModel,
   getAssetDashboardLoanedAssets,
+  getAssetDashboardLoanPricings,
   AssetDashboardSummary,
   AssetDashboardCompany,
-  AssetDashboardType,
+  AssetDashboardModel,
   AssetDashboardLoanedAsset,
   AssetDashboardLoanPricing,
-    getAssetDashboardLoanPricings,
 } from "../services/asset-dashboard-service";
+
+function isInvoiceLate(invoice: SavedAssetInvoice): boolean {
+  if (!invoice.created_at || !invoice.due_date) {
+    return false;
+  }
+
+  const createdAt = new Date(invoice.created_at);
+
+  if (Number.isNaN(createdAt.getTime())) {
+    return false;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(createdAt);
+
+  const dateParts: Record<string, string> = {};
+
+  parts.forEach((part) => {
+    dateParts[part.type] = part.value;
+  });
+
+  const createdDate =
+    `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+
+  return createdDate > invoice.due_date.slice(0, 10);
+}
+
 
 export default function AssetDashboard() {
 
@@ -52,12 +83,10 @@ export default function AssetDashboard() {
     []
   );
 
-  const [
-    families,
-    setFamilies,
-  ] = useState<AssetDashboardType[]>(
-    []
-  );
+const [
+  models,
+  setModels,
+] = useState<AssetDashboardModel[]>([]);
 
   const [
     loanedAssets,
@@ -113,6 +142,9 @@ const [invoiceListLoading, setInvoiceListLoading] =
 const [invoiceListError, setInvoiceListError] =
   useState<string | null>(null);
 
+const [selectedInvoiceId, setSelectedInvoiceId] =
+  useState<number | null>(null);
+
   const [
   role,
   setRole,
@@ -138,8 +170,6 @@ const [
   borrowerCompanyName: string;
 } | null>(null);
 
-const [selectedSavedInvoiceId, setSelectedSavedInvoiceId] =
-  useState<number | null>(null);
 
 async function loadLoanPricings(
   loanData: AssetDashboardLoanedAsset[]
@@ -274,31 +304,17 @@ useEffect(() => {
       // AMBIL DASHBOARD
       // =========================
 
-      const [
-        summaryData,
-        companyData,
-        familyData,
-        loanData,
-      ] =
-        await Promise.all([
-
-          getAssetDashboardSummary(
-            currentCompanyId
-          ),
-
-          getAssetDashboardByCompany(
-            currentCompanyId
-          ),
-
-          getAssetDashboardByFamily(
-            currentCompanyId
-          ),
-
-          getAssetDashboardLoanedAssets(
-            currentCompanyId
-          ),
-
-        ]);
+ const [
+  summaryData,
+  companyData,
+  modelData,
+  loanData,
+] = await Promise.all([
+  getAssetDashboardSummary(currentCompanyId),
+  getAssetDashboardByCompany(currentCompanyId),
+  getAssetDashboardByModel(currentCompanyId),
+  getAssetDashboardLoanedAssets(currentCompanyId),
+]);
 
       setSummary(
         summaryData
@@ -308,13 +324,14 @@ useEffect(() => {
         companyData
       );
 
-      setFamilies(
-        familyData
+     setModels(
+        modelData
       );
-      console.log(
-        "FAMILY DASHBOARD:",
-        familyData
-      );
+
+      // console.log(
+      //   "MODEL DASHBOARD:",
+      //   modelData
+      // );
 
       setLoanedAssets(
         loanData
@@ -351,31 +368,17 @@ useEffect(() => {
 
       setLoading(true);
 
-      const [
-        summaryData,
-        companyData,
-        familyData,
-        loanData,
-      ] =
-        await Promise.all([
-
-          getAssetDashboardSummary(
-            selectedCompanyId
-          ),
-
-          getAssetDashboardByCompany(
-            selectedCompanyId
-          ),
-
-          getAssetDashboardByFamily(
-            selectedCompanyId
-          ),
-
-         getAssetDashboardLoanedAssets(
-            selectedCompanyId
-          ),
-
-        ]);
+   const [
+  summaryData,
+  companyData,
+  modelData,
+  loanData,
+] = await Promise.all([
+  getAssetDashboardSummary(selectedCompanyId),
+  getAssetDashboardByCompany(selectedCompanyId),
+  getAssetDashboardByModel(selectedCompanyId),
+  getAssetDashboardLoanedAssets(selectedCompanyId),
+]);
 
       setSummary(
         summaryData
@@ -385,8 +388,8 @@ useEffect(() => {
         companyData
       );
 
-      setFamilies(
-        familyData
+      setModels(
+        modelData
       );
 
       setLoanedAssets(
@@ -412,10 +415,10 @@ useEffect(() => {
 
   }
 
-  console.log(
-  "LOAN PRICINGS:",
-  loanPricings
-);
+//   console.log(
+//   "LOAN PRICINGS:",
+//   loanPricings
+// );
   // Jangan reload sebelum
   // company awal selesai ditentukan
 
@@ -785,117 +788,54 @@ savedInvoices.forEach((invoice) => {
       </div>
 
 
-      {/* FAMILY */}
 
-      <div
-        className="
-          rounded-2xl
-          border
-          bg-white
-          p-5
-          shadow-sm
-        "
-      >
+{/* ASSET PER MODEL */}
 
-        <h2
-          className="
-            text-lg
-            font-semibold
-          "
-        >
-          Asset per Family
-        </h2>
+<details className="rounded-2xl border bg-white p-5 shadow-sm">
+  <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+    <div>
+      <h2 className="text-lg font-semibold">
+        Asset per Model
+      </h2>
+      <p className="mt-1 text-xs text-gray-500">
+        {models.length} jenis model asset
+      </p>
+    </div>
 
+    <span className="text-sm font-medium text-gray-500">
+      Lihat Model ⌄
+    </span>
+  </summary>
+
+  <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    {models.length === 0 ? (
+      <p className="text-sm text-gray-500">
+        Belum ada data.
+      </p>
+    ) : (
+      models.map((model) => (
         <div
-          className="
-            mt-4
-            grid
-            gap-3
-            sm:grid-cols-2
-            lg:grid-cols-3
-          "
+          key={model.model_id}
+          className="rounded-xl border p-4"
         >
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold">
+              {model.model_name}
+            </span>
 
-          {families.length === 0 ? (
-
-            <p
-              className="
-                text-sm
-                text-gray-500
-              "
-            >
-              Belum ada data.
-            </p>
-
-          ) : (
-
-            families.map(
-              (family) => (
-
-                <div
-                  key={
-                    family.family_code
-                  }
-                  className="
-                    rounded-xl
-                    border
-                    p-4
-                  "
-                >
-
-                  <div
-                    className="
-                      flex
-                      items-center
-                      justify-between
-                    "
-                  >
-
-                    <span
-                      className="
-                        font-semibold
-                      "
-                    >
-                     {family.family_name}
-                    </span>
-
-                    <span
-                      className="
-                        text-xl
-                        font-bold
-                      "
-                    >
-                      {family.total}
-                    </span>
-
-                  </div>
-
-                
-
-                </div>
-
-              )
-            )
-
-          )}
-
+            <span className="text-xl font-bold">
+              {model.total}
+            </span>
+          </div>
         </div>
-        {invoiceTarget && (
-          <InvoicePreviewModal
-            ownerCompanyId={invoiceTarget.ownerCompanyId}
-            ownerCompanyName={invoiceTarget.ownerCompanyName}
-            borrowerCompanyId={invoiceTarget.borrowerCompanyId}
-            borrowerCompanyName={invoiceTarget.borrowerCompanyName}
-            onClose={() => setInvoiceTarget(null)}
-          />
-        )}
-        {selectedSavedInvoiceId !== null && (
-          <SavedAssetInvoiceDetail
-            invoiceId={selectedSavedInvoiceId}
-            onClose={() => setSelectedSavedInvoiceId(null)}
-          />
-        )}
-      </div>
+      ))
+    )}
+  </div>
+
+  <p className="mt-4 text-xs text-gray-500">
+    Jumlah dihitung berdasarkan model dari seluruh asset aktif.
+  </p>
+</details>
 
 
 {/* INVOICE TERSIMPAN */}
@@ -957,24 +897,6 @@ savedInvoices.forEach((invoice) => {
       )
     )}
   </select>
-
-  {/* FILTER STATUS */}
-  {/* <select
-    value={invoiceStatusFilter}
-  onChange={(e) => {
-  setInvoiceStatusFilter(e.target.value);
-  setInvoicePage(1);
-}}
-    className="h-11 min-w-0 rounded-xl border bg-white px-3 text-sm outline-none focus:border-black"
-  >
-    <option value="ALL">Semua Status</option>
-
-    {invoiceStatuses.map((status) => (
-      <option key={status} value={status}>
-        {status}
-      </option>
-    ))}
-  </select> */}
 
   {/* FILTER BULAN */}
   <select
@@ -1075,9 +997,19 @@ onClick={() => {
               key={invoice.id}
               className="border-b last:border-0"
             >
-              <td className="px-3 py-3 font-medium">
-                {invoice.invoice_no}
-              </td>
+             <td className="px-3 py-3">
+              <div className="flex flex-col items-start gap-1">
+                <span className="font-medium">
+                  {invoice.invoice_no}
+                </span>
+
+                {isInvoiceLate(invoice) && (
+                  <span className="rounded-md bg-red-100 px-2 py-1 text-xs font-semibold text-red-700">
+                    TERLAMBAT
+                  </span>
+                )}
+              </div>
+            </td>
 
               <td className="px-3 py-3">
                 {invoice.issuer_name}
@@ -1101,15 +1033,10 @@ onClick={() => {
                 {invoice.total.toLocaleString("id-ID")}
               </td>
 
-              {/* <td className="px-3 py-3">
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium">
-                  {invoice.status}
-                </span>
-              </td> */}
               <td className="px-3 py-3">
               <button
                 type="button"
-                onClick={() => setSelectedSavedInvoiceId(invoice.id)}
+              onClick={() => setSelectedInvoiceId(invoice.id)}
                 className="rounded-lg bg-black px-3 py-2 text-xs font-medium text-white hover:bg-gray-800"
               >
                 Detail / PDF
@@ -1257,35 +1184,50 @@ onClick={() => {
           0
         );
 
-        return (
-          <div
-            key={`${group.owner_company_id}-${group.borrower_company_id}`}
-            className="rounded-xl border p-4"
-          >
+return (
+  <details
+    key={`${group.owner_company_id}-${group.borrower_company_id}`}
+    className="rounded-xl border p-4"
+  >
             {/* HEADER */}
+<summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {group.owner_company_name}
+          {" → "}
+          {group.borrower_company_name}
+        </p>
 
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-semibold">
-                {group.owner_company_name}
-                {" → "}
-                {group.borrower_company_name}
-              </p>
+        <p className="mt-1 text-xs text-gray-500">
+          {totalAssets} asset · {group.models.length} model
+        </p>
+      </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setInvoiceTarget({
-                    ownerCompanyId: group.owner_company_id,
-                    ownerCompanyName: group.owner_company_name,
-                    borrowerCompanyId: group.borrower_company_id,
-                    borrowerCompanyName: group.borrower_company_name,
-                  })
-                }
-                className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-              >
-                Preview Invoice
-              </button>
-            </div>
+      <span className="shrink-0 text-sm font-medium text-gray-500">
+        Rincian ⌄
+      </span>
+    </summary>
+
+          <div className="mt-3">
+            <div className="flex justify-end">
+            <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+ console.log("TOMBOL PREVIEW DIKLIK");
+          setInvoiceTarget({
+            ownerCompanyId: group.owner_company_id,
+            ownerCompanyName: group.owner_company_name,
+            borrowerCompanyId: group.borrower_company_id,
+            borrowerCompanyName: group.borrower_company_name,
+          });
+        }}
+        className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+      >
+        Preview Invoice
+      </button>
+      </div>
 
             {/* MODEL */}
 
@@ -1370,13 +1312,31 @@ onClick={() => {
                 </span>
               </div>
             </div>
-          </div>
-        );
+       </div>
+  </details>
+);
       })
     )}
   </div>
 </div>
 
+{invoiceTarget && (
+  <InvoicePreviewModal
+    ownerCompanyId={invoiceTarget.ownerCompanyId}
+    ownerCompanyName={invoiceTarget.ownerCompanyName}
+    borrowerCompanyId={invoiceTarget.borrowerCompanyId}
+    borrowerCompanyName={invoiceTarget.borrowerCompanyName}
+    onClose={() => setInvoiceTarget(null)}
+  />
+)}
+
+{/* MODAL DETAIL INVOICE TERSIMPAN */}
+{selectedInvoiceId !== null && (
+  <SavedAssetInvoiceDetail
+    invoiceId={selectedInvoiceId}
+    onClose={() => setSelectedInvoiceId(null)}
+  />
+)}
 
     </div>
 

@@ -46,12 +46,19 @@ export interface InvoiceAssetItem {
   total: number;
 }
 
+export interface AssetLoanBillingRecord {
+  loanId: number;
+  billingStartDate: string;
+  billingEndDate: string;
+  billableDays: number;
+}
+
 export interface InvoicePreview {
   invoiceType: "ASSET";
 
   issuerCompanyId: number;
   buyerCompanyId: number;
-  
+
   issuerCompany: InvoiceCompanyInfo;
   buyerCompany: InvoiceCompanyInfo;
 
@@ -63,12 +70,12 @@ export interface InvoicePreview {
 
   items: InvoiceAssetItem[];
 
+  billingRecords: AssetLoanBillingRecord[];
+
   subtotal: number;
   ppn: number;
   pph23: number;
   total: number;
-  
-
 }
 
 
@@ -344,95 +351,101 @@ export function getFirstInvoicePeriod(
  * 5. Loan yang sudah dikembalikan sebelum tanggal invoice
  *    tidak ditagihkan kembali pada invoice berikutnya.
  */
-export function isLoanBillableForInvoice(
+function getLoanBillingRecord(
   loan: {
-    status: string;
+    id: number;
     start_date: string;
     end_date: string | null;
+    status: string;
     returned_at: string | null;
   },
   invoiceMonth: number,
-  invoiceYear: number
-): boolean {
-  // Validasi periode invoice.
+  invoiceYear: number,
+  hasPreviousBilling: boolean
+): AssetLoanBillingRecord | null {
   if (
-    !Number.isInteger(invoiceMonth) ||
     invoiceMonth < 1 ||
     invoiceMonth > 12 ||
-    !Number.isInteger(invoiceYear) ||
     invoiceYear < 2000
   ) {
-    return false;
+    return null;
   }
 
-  // Peminjaman kurang dari 7 hari tidak pernah ditagihkan.
-  if (isFriendshipLoan(loan)) {
-    return false;
-  }
+  // Pastikan periode invoice tidak mendahului invoice pertama.
+  const firstPeriod = getFirstInvoicePeriod(loan.start_date);
 
-  // Tentukan periode invoice pertama.
-  const firstInvoice = getFirstInvoicePeriod(
-    loan.start_date
+  const firstPeriodDate = new Date(
+    Date.UTC(firstPeriod.year, firstPeriod.month - 1, 1)
   );
 
-  // Ubah periode menjadi angka agar mudah dibandingkan,
-  // termasuk ketika melewati pergantian tahun.
-  const firstInvoiceIndex =
-    firstInvoice.year * 12 +
-    firstInvoice.month;
-
-  const currentInvoiceIndex =
-    invoiceYear * 12 +
-    invoiceMonth;
-
-  // Jangan menagih sebelum periode invoice pertama.
-  if (currentInvoiceIndex < firstInvoiceIndex) {
-    return false;
-  }
-
-  // Invoice pertama:
-  // loan sudah memenuhi syarat durasi dan masuk periode ini.
-  if (currentInvoiceIndex === firstInvoiceIndex) {
-    return true;
-  }
-
-  // Untuk invoice berikutnya, periksa kondisi loan
-  // pada tanggal 25 periode invoice yang sedang diperiksa.
-  const invoiceDate = getInvoiceDate(
-    invoiceMonth,
-    invoiceYear
+  const currentPeriodDate = new Date(
+    Date.UTC(invoiceYear, invoiceMonth - 1, 1)
   );
 
-  // Loan belum dimulai pada tanggal invoice.
-  if (loan.start_date.slice(0, 10) > invoiceDate) {
-    return false;
+  if (currentPeriodDate < firstPeriodDate) {
+    return null;
   }
 
-  // Loan yang dikembalikan sebelum tanggal invoice
-  // tidak ditagihkan lagi pada periode berikutnya.
-  if (
-    loan.status === "RETURNED" &&
-    loan.returned_at
-  ) {
-    const returnedDate = loan.returned_at.slice(0, 10);
+  // Jika belum pernah ditagihkan, hitung dari tanggal mulai asli.
+  // Jika sudah pernah ditagihkan, hitung mulai tanggal 26 bulan sebelumnya.
+  let billingStartDate = loan.start_date;
 
-    if (returnedDate < invoiceDate) {
-      return false;
-    }
-  }
+if (hasPreviousBilling) {
+  const cycleStartDate = new Date(
+    Date.UTC(invoiceYear, invoiceMonth - 2, 26)
+  )
+    .toISOString()
+    .slice(0, 10);
 
-  // Untuk ACTIVE yang memiliki end_date,
-  // jangan tagih jika sudah berakhir sebelum tanggal invoice.
-  if (
-    loan.status === "ACTIVE" &&
-    loan.end_date &&
-    loan.end_date.slice(0, 10) < invoiceDate
-  ) {
-    return false;
-  }
-
-  return true;
+  billingStartDate =
+    loan.start_date > cycleStartDate
+      ? loan.start_date
+      : cycleStartDate;
 }
+
+  // Tentukan batas akhir periode pemakaian.
+  const invoiceDate = new Date(
+    Date.UTC(invoiceYear, invoiceMonth - 1, 25)
+  )
+    .toISOString()
+    .slice(0, 10);
+
+  const returnedDate =
+    loan.returned_at?.slice(0, 10) ??
+    (loan.status === "RETURNED" ? loan.end_date : null);
+
+ const billingEndDate = returnedDate
+  ? (
+      hasPreviousBilling && returnedDate > invoiceDate
+        ? invoiceDate
+        : returnedDate
+    )
+  : invoiceDate;
+
+  // Jangan menghitung pemakaian sebelum tanggal mulai.
+  if (billingEndDate < billingStartDate) {
+    return null;
+  }
+
+  const billableDays = getDurationDays(
+    billingStartDate,
+    billingEndDate
+  );
+
+  // Minimal 7 hari kalender, termasuk tanggal mulai dan tanggal akhir.
+  if (billableDays < 7) {
+    return null;
+  }
+
+  return {
+    loanId: loan.id,
+    billingStartDate,
+    billingEndDate,
+    billableDays,
+  };
+}
+
+
 
 // =====================================================
 // GET INVOICE PREVIEW
@@ -446,7 +459,8 @@ export async function getInvoicePreview(
 
   month: number,
 
-  year: number
+  year: number , 
+
 
 ): Promise<InvoicePreview> {
 
@@ -638,22 +652,77 @@ const buyerCompany: InvoiceCompanyInfo = {
   }
 
 
+const loanIds = (loans ?? []).map((loan) => loan.id);
+
+let billingHistory: {
+  loan_id: number;
+  period_month: number;
+  period_year: number;
+}[] = [];
+
+if (loanIds.length > 0) {
+  const {
+    data,
+    error: billingHistoryError,
+  } = await supabase
+    .from("asset_loan_invoice_billing")
+    .select("loan_id, period_month, period_year")
+    .in("loan_id", loanIds)
+    .or(
+      `period_year.lt.${year},and(period_year.eq.${year},period_month.lte.${month})`
+    );
+
+  if (billingHistoryError) {
+    throw billingHistoryError;
+  }
+
+  billingHistory = data ?? [];
+}
   // ===================================================
   // FILTER LOAN
   // ===================================================
 
-  const billableLoans =
-    (
-      loans ?? []
-    ).filter(
-      (loan) =>
-        isLoanBillableForInvoice(
-          loan,
-          month,
-          year
-        )
-    );
+const billingRecords: AssetLoanBillingRecord[] = [];
 
+const billableLoans = (loans ?? []).filter((loan) => {
+  const loanBillingHistory = (billingHistory ?? []).filter(
+    (billing) => billing.loan_id === loan.id
+  );
+
+  const alreadyBilledThisPeriod = loanBillingHistory.some(
+    (billing) =>
+      billing.period_month === month &&
+      billing.period_year === year
+  );
+
+  if (alreadyBilledThisPeriod) {
+    return false;
+  }
+
+  const hasPreviousBilling = loanBillingHistory.some(
+    (billing) =>
+      billing.period_year < year ||
+      (
+        billing.period_year === year &&
+        billing.period_month < month
+      )
+  );
+
+  const billingRecord = getLoanBillingRecord(
+    loan,
+    month,
+    year,
+    hasPreviousBilling
+  );
+
+  if (!billingRecord) {
+    return false;
+  }
+
+  billingRecords.push(billingRecord);
+
+  return true;
+});
 
   // ===================================================
   // TIDAK ADA LOAN
@@ -675,7 +744,7 @@ const buyerCompany: InvoiceCompanyInfo = {
         borrowerCompanyId,
 
               issuerCompany,
-
+  billingRecords,
       buyerCompany,
 
       invoiceDate,
@@ -924,17 +993,21 @@ const buyerCompany: InvoiceCompanyInfo = {
       loan.asset_id
     );
 
-    if (!asset) {
-      continue;
-    }
+ if (!asset) {
+  throw new Error(
+    `Asset ID ${loan.asset_id} untuk Loan ID ${loan.id} tidak ditemukan.`
+  );
+}
 
     const model = modelMap.get(
       Number(asset.model_id)
     );
 
-    if (!model?.family_code) {
-      continue;
-    }
+if (!model?.family_code) {
+  throw new Error(
+    `Model asset untuk Loan ID ${loan.id} tidak ditemukan atau belum memiliki Family Code.`
+  );
+}
 
     const modelId = Number(model.id);
 
@@ -1071,7 +1144,7 @@ const buyerCompany: InvoiceCompanyInfo = {
     periodYear: year,
 
     items,
-
+ billingRecords,
     subtotal,
     ppn,
     pph23,
@@ -1096,15 +1169,33 @@ export async function createAssetInvoice(
 
     // SOP: invoice hanya boleh disimpan
   // mulai tanggal 25 setiap bulan.
-  const today = new Date();
+ const today = new Date();
 
+const currentYear = today.getFullYear();
+const currentMonth = today.getMonth() + 1;
+
+const selectedPeriod = year * 12 + month;
+const currentPeriod = currentYear * 12 + currentMonth;
+
+if (selectedPeriod > currentPeriod) {
+  throw new Error(
+    "Invoice periode mendatang belum boleh disimpan."
+  );
+}
+
+if (selectedPeriod === currentPeriod) {
   if (today.getDate() < 25) {
     throw new Error(
-      "Invoice belum boleh disimpan sebelum tanggal 25 dibulan ini. " +
-      "Silakan periksa preview terlebih dahulu dan simpan " +
-      "setelah tanggal 25 di bulan ini."
+      "Invoice bulan berjalan baru boleh disimpan mulai tanggal 25."
     );
   }
+
+  if (today.getDate() > 29) {
+    throw new Error(
+      "Batas penyimpanan invoice bulan berjalan adalah tanggal 29."
+    );
+  }
+}
   const {
     data: { user },
     error: userError,
@@ -1119,14 +1210,22 @@ export async function createAssetInvoice(
     ownerCompanyId,
     borrowerCompanyId,
     month,
-    year
+    year,
+    
+    
   );
 
-  if (preview.items.length === 0) {
-    throw new Error(
-      "Tidak ada asset yang dapat ditagihkan pada invoice ini."
-    );
-  }
+if (preview.items.length === 0) {
+  throw new Error(
+    "Tidak ada asset yang dapat ditagihkan pada invoice ini."
+  );
+}
+
+if (preview.billingRecords.length === 0) {
+  throw new Error(
+    "Tidak ada data billing loan yang dapat disimpan."
+  );
+}
 
   const { issuerCompany, buyerCompany } = preview;
 
@@ -1157,6 +1256,12 @@ export async function createAssetInvoice(
         unitPrice: item.unitPrice,
         total: item.total,
       })),
+      p_billing_records: preview.billingRecords.map((record) => ({
+  loanId: record.loanId,
+  billingStartDate: record.billingStartDate,
+  billingEndDate: record.billingEndDate,
+  billableDays: record.billableDays,
+})),
     }
   );
 

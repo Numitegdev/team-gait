@@ -52,6 +52,52 @@ function formatTanggal(value: string) {
   });
 }
 
+const namaBulan = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+function isInvoiceLate(invoice: SavedAssetInvoice): boolean {
+  if (!invoice.created_at || !invoice.due_date) {
+    return false;
+  }
+
+  const createdAt = new Date(invoice.created_at);
+
+  if (Number.isNaN(createdAt.getTime())) {
+    return false;
+  }
+
+  // Gunakan tanggal Indonesia (WIB)
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(createdAt);
+
+  const dateParts: Record<string, string> = {};
+
+  parts.forEach((part) => {
+    dateParts[part.type] = part.value;
+  });
+
+  const createdDate =
+    `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+
+  return createdDate > invoice.due_date.slice(0, 10);
+}
+
 export default function SavedAssetInvoiceDetail({
   invoiceId,
   onClose,
@@ -248,6 +294,20 @@ export default function SavedAssetInvoiceDetail({
                 </p>
               </div>
             </div>
+
+                      {isInvoiceLate(data.invoice) && (
+              <div className="mt-5 rounded-lg border-2 border-red-600 p-4 text-center">
+                <p className="text-lg font-bold tracking-wider text-red-700">
+                  TERLAMBAT
+                </p>
+
+                <p className="mt-1 text-sm font-medium text-red-700">
+                  *Berlaku untuk{" "}
+                  {namaBulan[data.invoice.period_month - 1]}{" "}
+                  {data.invoice.period_year}*
+                </p>
+              </div>
+            )}
 
             <div className="mt-6">
               <table className="w-full table-fixed border-collapse text-left text-sm">
