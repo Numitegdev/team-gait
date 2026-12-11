@@ -40,6 +40,91 @@ function formatRupiah(value: number) {
   }).format(value);
 }
 
+
+function terbilangIndonesia(value: number): string {
+  const angka = Math.floor(Math.abs(value));
+
+  if (!Number.isFinite(angka) || angka > 999_999_999_999_999) {
+    return "";
+  }
+
+  const satuan = [
+    "nol",
+    "satu",
+    "dua",
+    "tiga",
+    "empat",
+    "lima",
+    "enam",
+    "tujuh",
+    "delapan",
+    "sembilan",
+    "sepuluh",
+    "sebelas",
+  ];
+
+  function baca(n: number): string {
+    if (n < 12) return satuan[n];
+
+    if (n < 20) {
+      return `${baca(n - 10)} belas`;
+    }
+
+    if (n < 100) {
+      const puluh = Math.floor(n / 10);
+      const sisa = n % 10;
+
+      return `${baca(puluh)} puluh${sisa ? ` ${baca(sisa)}` : ""}`;
+    }
+
+    if (n < 200) {
+      return `seratus${n > 100 ? ` ${baca(n - 100)}` : ""}`;
+    }
+
+    if (n < 1000) {
+      const ratus = Math.floor(n / 100);
+      const sisa = n % 100;
+
+      return `${baca(ratus)} ratus${sisa ? ` ${baca(sisa)}` : ""}`;
+    }
+
+    if (n < 2000) {
+      return `seribu${n > 1000 ? ` ${baca(n - 1000)}` : ""}`;
+    }
+
+    if (n < 1_000_000) {
+      const ribu = Math.floor(n / 1000);
+      const sisa = n % 1000;
+
+      return `${baca(ribu)} ribu${sisa ? ` ${baca(sisa)}` : ""}`;
+    }
+
+    if (n < 1_000_000_000) {
+      const juta = Math.floor(n / 1_000_000);
+      const sisa = n % 1_000_000;
+
+      return `${baca(juta)} juta${sisa ? ` ${baca(sisa)}` : ""}`;
+    }
+
+    if (n < 1_000_000_000_000) {
+      const miliar = Math.floor(n / 1_000_000_000);
+      const sisa = n % 1_000_000_000;
+
+      return `${baca(miliar)} miliar${sisa ? ` ${baca(sisa)}` : ""}`;
+    }
+
+    const triliun = Math.floor(n / 1_000_000_000_000);
+    const sisa = n % 1_000_000_000_000;
+
+    return `${baca(triliun)} triliun${sisa ? ` ${baca(sisa)}` : ""}`;
+  }
+
+  if (angka === 0) return "nol rupiah";
+
+  return `${value < 0 ? "minus " : ""}${baca(angka)} rupiah`;
+}
+
+
 function formatTanggal(value: string) {
   if (!value) return "-";
 
@@ -373,6 +458,7 @@ export default function SavedAssetInvoiceDetail({
             </div>
 
             {/* TOTAL */}
+          <div className="invoice-summary-section">
             <div className="ml-auto mt-6 w-full max-w-sm space-y-3 text-sm">
               <div className="flex justify-between gap-4">
                 <span>Subtotal</span>
@@ -394,7 +480,16 @@ export default function SavedAssetInvoiceDetail({
                 <span>{formatRupiah(data.invoice.total)}</span>
               </div>
             </div>
+             <div className=" mt-3 border border-gray-300 rounded-lg p-4">
+                <div className=" mt-1 text-md text-black">
+                  Terbilang :
+                </div>
 
+                <div className="first-letter:uppercase font-bold mt-2 text-2xl italic text-black">
+                
+                {terbilangIndonesia(data.invoice.total)}
+                </div>
+             </div>
             {/* REKENING DAN TANDA TANGAN */}
             <div className="mt-10 grid gap-10 border-t pt-6 sm:grid-cols-2">
               <div className="text-sm">
@@ -458,11 +553,19 @@ export default function SavedAssetInvoiceDetail({
               di sistem.
             </div>
           </div>
+        </div>
         )}
       </div>
 
       <style jsx global>{`
         @media print {
+
+
+          #saved-asset-invoice-print .invoice-summary-section {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+
           @page {
             size: A4;
             margin: 12mm;

@@ -18,7 +18,9 @@ export interface SavedAssetInvoiceBrandingSnapshot {
   signer_position: string | null;
   signature_image_url: string | null;
 }
-
+export type AssetInvoiceGroup =
+  | "GENSET_VEHICLE"
+  | "OTHER";
 
 export interface InvoiceCompanyInfo {
   companyId: number;
@@ -76,6 +78,7 @@ export interface InvoicePreview {
   ppn: number;
   pph23: number;
   total: number;
+  assetInvoiceGroup: AssetInvoiceGroup;
 }
 
 
@@ -452,16 +455,11 @@ if (hasPreviousBilling) {
 // =====================================================
 
 export async function getInvoicePreview(
-
   ownerCompanyId: number,
-
   borrowerCompanyId: number,
-
   month: number,
-
-  year: number , 
-
-
+  year: number,
+  assetInvoiceGroup: AssetInvoiceGroup
 ): Promise<InvoicePreview> {
 
 
@@ -684,7 +682,7 @@ if (loanIds.length > 0) {
 
 const billingRecords: AssetLoanBillingRecord[] = [];
 
-const billableLoans = (loans ?? []).filter((loan) => {
+let billableLoans = (loans ?? []).filter((loan) => {
   const loanBillingHistory = (billingHistory ?? []).filter(
     (billing) => billing.loan_id === loan.id
   );
@@ -744,7 +742,7 @@ const billableLoans = (loans ?? []).filter((loan) => {
         borrowerCompanyId,
 
               issuerCompany,
-  billingRecords,
+billingRecords: [],
       buyerCompany,
 
       invoiceDate,
@@ -766,6 +764,8 @@ const billableLoans = (loans ?? []).filter((loan) => {
       pph23: 0,
 
       total: 0,
+
+      assetInvoiceGroup,
 
     };
 
@@ -870,7 +870,47 @@ const billableLoans = (loans ?? []).filter((loan) => {
     ])
   );
 
+// ===================================================
+// FILTER BERDASARKAN KATEGORI INVOICE
+// ===================================================
 
+const isGensetVehicle = (familyCode: string) =>
+  ["19", "20"].includes(familyCode);
+
+billableLoans = billableLoans.filter((loan) => {
+  const asset = assetMap.get(loan.asset_id);
+
+  if (!asset) {
+    throw new Error(
+      `Asset ID ${loan.asset_id} untuk Loan ID ${loan.id} tidak ditemukan.`
+    );
+  }
+
+  const model = modelMap.get(Number(asset.model_id));
+
+  if (!model?.family_code) {
+    throw new Error(
+      `Family Code untuk Loan ID ${loan.id} tidak ditemukan.`
+    );
+  }
+
+  const isSpecialGroup = isGensetVehicle(
+    String(model.family_code)
+  );
+
+  return assetInvoiceGroup === "GENSET_VEHICLE"
+    ? isSpecialGroup
+    : !isSpecialGroup;
+});
+
+// Billing records harus mengikuti loan yang lolos filter.
+const selectedLoanIds = new Set(
+  billableLoans.map((loan) => loan.id)
+);
+
+const selectedBillingRecords = billingRecords.filter(
+  (record) => selectedLoanIds.has(record.loanId)
+);
   // ===================================================
   // GET INVOICE FAMILY
   // ===================================================
@@ -1144,11 +1184,12 @@ if (!model?.family_code) {
     periodYear: year,
 
     items,
- billingRecords,
+billingRecords: selectedBillingRecords,
     subtotal,
     ppn,
     pph23,
     total,
+    assetInvoiceGroup,
   };
 
 
@@ -1164,7 +1205,8 @@ export async function createAssetInvoice(
   ownerCompanyId: number,
   borrowerCompanyId: number,
   month: number,
-  year: number
+  year: number,
+  assetInvoiceGroup: AssetInvoiceGroup
 ) {
 
     // SOP: invoice hanya boleh disimpan
@@ -1211,7 +1253,7 @@ if (selectedPeriod === currentPeriod) {
     borrowerCompanyId,
     month,
     year,
-    
+    assetInvoiceGroup,
     
   );
 
@@ -1262,6 +1304,7 @@ if (preview.billingRecords.length === 0) {
   billingEndDate: record.billingEndDate,
   billableDays: record.billableDays,
 })),
+p_asset_invoice_group: assetInvoiceGroup,
     }
   );
 

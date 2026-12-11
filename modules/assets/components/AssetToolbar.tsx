@@ -79,24 +79,7 @@ export default function AssetToolbar({
 
   return (
     <div className="mb-5 space-y-3">
-      {/* <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari kode, nama, merek, atau serial number..."
-          className="h-11 min-w-0 flex-1 rounded-xl border border-gray-300 px-4 outline-none focus:border-blue-500"
-        />
-
-        <button
-          type="button"
-          onClick={onAdd}
-          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 font-medium text-white hover:bg-blue-700"
-        >
-          <Plus size={18} />
-          Add Asset
-        </button>
-      </div> */}
-
+      
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <input
           value={search}
@@ -198,23 +181,7 @@ export default function AssetToolbar({
           ))}
         </select>
 
-        {/* <select
-          value={availabilityFilter}
-          onChange={(e) =>
-            setAvailabilityFilter(
-              e.target.value as AssetAvailability | ""
-            )
-          }
-          className={selectClass}
-          aria-label="Filter ketersediaan aset"
-        >
-          <option value="">Semua ketersediaan</option>
-          <option value="AVAILABLE">Tersedia</option>
-          <option value="PROCESSING">
-            Dalam proses peminjaman
-          </option>
-          <option value="BORROWED">Dipinjam</option>
-        </select> */}
+     
 
         <button
           type="button"

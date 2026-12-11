@@ -754,6 +754,54 @@ staff_gudang: [
             },
       ],
     },
+     {
+      title: "Data Asset",
+      url: "",
+      icon: Book,
+       children: [
+         {
+          title: "Asset View",
+          url: "",
+
+              children: [
+              {
+          title: "Asset Analitic & Invoice",
+          url: "/dashboard/asset-dashboard",
+        },
+        {
+          title: "Asset Total",
+          url: "/dashboard/assets",
+        },
+          {
+          title: "Asset Loan",
+          url: "/dashboard/asset-support/asset-loans",
+        },
+        {
+          title: "Asset Mutasi",
+          url: "/dashboard/asset-support/mutations",
+        },
+          ]
+        },
+          {
+          title: "Asset Tools",
+          url: "",
+
+              children: [
+               {
+          title: "Asset Pricing",
+          url: "/dashboard/asset-support/asset-pricing",
+        },
+      
+        {
+          title: "Asset Audit",
+          url: "/dashboard/asset-support/asset-audit",
+        },
+          ]
+        },
+        
+      
+      ],
+    },
   ],
 
    adm_bekami: [
@@ -775,6 +823,54 @@ staff_gudang: [
               title: "Driver Monitoring",
               url: "/dashboard/driver/driver-monitoring",
             },
+      ],
+    },
+     {
+      title: "Data Asset",
+      url: "",
+      icon: Book,
+       children: [
+         {
+          title: "Asset View",
+          url: "",
+
+              children: [
+              {
+          title: "Asset Analitic & Invoice",
+          url: "/dashboard/asset-dashboard",
+        },
+        {
+          title: "Asset Total",
+          url: "/dashboard/assets",
+        },
+          {
+          title: "Asset Loan",
+          url: "/dashboard/asset-support/asset-loans",
+        },
+        {
+          title: "Asset Mutasi",
+          url: "/dashboard/asset-support/mutations",
+        },
+          ]
+        },
+          {
+          title: "Asset Tools",
+          url: "",
+
+              children: [
+               {
+          title: "Asset Pricing",
+          url: "/dashboard/asset-support/asset-pricing",
+        },
+      
+        {
+          title: "Asset Audit",
+          url: "/dashboard/asset-support/asset-audit",
+        },
+          ]
+        },
+        
+      
       ],
     },
   ],
@@ -800,6 +896,54 @@ staff_gudang: [
             },
       ],
     },
+     {
+      title: "Data Asset",
+      url: "",
+      icon: Book,
+       children: [
+         {
+          title: "Asset View",
+          url: "",
+
+              children: [
+              {
+          title: "Asset Analitic & Invoice",
+          url: "/dashboard/asset-dashboard",
+        },
+        {
+          title: "Asset Total",
+          url: "/dashboard/assets",
+        },
+          {
+          title: "Asset Loan",
+          url: "/dashboard/asset-support/asset-loans",
+        },
+        {
+          title: "Asset Mutasi",
+          url: "/dashboard/asset-support/mutations",
+        },
+          ]
+        },
+          {
+          title: "Asset Tools",
+          url: "",
+
+              children: [
+               {
+          title: "Asset Pricing",
+          url: "/dashboard/asset-support/asset-pricing",
+        },
+      
+        {
+          title: "Asset Audit",
+          url: "/dashboard/asset-support/asset-audit",
+        },
+          ]
+        },
+        
+      
+      ],
+    },
   ],
 
    adm_aswa: [
@@ -823,6 +967,54 @@ staff_gudang: [
             },
       ],
     },
+     {
+      title: "Data Asset",
+      url: "",
+      icon: Book,
+       children: [
+         {
+          title: "Asset View",
+          url: "",
+
+              children: [
+              {
+          title: "Asset Analitic & Invoice",
+          url: "/dashboard/asset-dashboard",
+        },
+        {
+          title: "Asset Total",
+          url: "/dashboard/assets",
+        },
+          {
+          title: "Asset Loan",
+          url: "/dashboard/asset-support/asset-loans",
+        },
+        {
+          title: "Asset Mutasi",
+          url: "/dashboard/asset-support/mutations",
+        },
+          ]
+        },
+          {
+          title: "Asset Tools",
+          url: "",
+
+              children: [
+               {
+          title: "Asset Pricing",
+          url: "/dashboard/asset-support/asset-pricing",
+        },
+      
+        {
+          title: "Asset Audit",
+          url: "/dashboard/asset-support/asset-audit",
+        },
+          ]
+        },
+        
+      
+      ],
+    },
   ],
  adm_blueheron: [
     // {
@@ -843,6 +1035,54 @@ staff_gudang: [
               title: "Driver Monitoring",
               url: "/dashboard/driver/driver-monitoring",
             },
+      ],
+    },
+     {
+      title: "Data Asset",
+      url: "",
+      icon: Book,
+       children: [
+         {
+          title: "Asset View",
+          url: "",
+
+              children: [
+              {
+          title: "Asset Analitic & Invoice",
+          url: "/dashboard/asset-dashboard",
+        },
+        {
+          title: "Asset Total",
+          url: "/dashboard/assets",
+        },
+          {
+          title: "Asset Loan",
+          url: "/dashboard/asset-support/asset-loans",
+        },
+        {
+          title: "Asset Mutasi",
+          url: "/dashboard/asset-support/mutations",
+        },
+          ]
+        },
+          {
+          title: "Asset Tools",
+          url: "",
+
+              children: [
+               {
+          title: "Asset Pricing",
+          url: "/dashboard/asset-support/asset-pricing",
+        },
+      
+        {
+          title: "Asset Audit",
+          url: "/dashboard/asset-support/asset-audit",
+        },
+          ]
+        },
+        
+      
       ],
     },
   ],

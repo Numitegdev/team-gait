@@ -6,7 +6,10 @@ import {
   getInvoicePreview,
   createAssetInvoice,
 } from "../services/invoice-service";
-import type { InvoicePreview } from "../services/invoice-service";
+import type {
+  InvoicePreview,
+  AssetInvoiceGroup,
+} from "../services/invoice-service";
 
 interface InvoicePreviewModalProps {
   ownerCompanyId: number;
@@ -51,7 +54,8 @@ export default function InvoicePreviewModal({
   onClose,
 }: InvoicePreviewModalProps) {
   const currentPeriod = getCurrentPeriod();
-
+const [assetInvoiceGroup, setAssetInvoiceGroup] =
+  useState<AssetInvoiceGroup>("GENSET_VEHICLE");
   const [month, setMonth] = useState(currentPeriod.month);
   const [year, setYear] = useState(currentPeriod.year);
   const [preview, setPreview] = useState<InvoicePreview | null>(null);
@@ -68,12 +72,13 @@ const [savedInvoiceNo, setSavedInvoiceNo] = useState("");
       setPreview(null);
 
       try {
-        const result = await getInvoicePreview(
-          ownerCompanyId,
-          borrowerCompanyId,
-          month,
-          year
-        );
+      const result = await getInvoicePreview(
+        ownerCompanyId,
+        borrowerCompanyId,
+        month,
+        year,
+        assetInvoiceGroup
+      );
 
         if (!cancelled) {
           setPreview(result);
@@ -98,12 +103,13 @@ const [savedInvoiceNo, setSavedInvoiceNo] = useState("");
     return () => {
       cancelled = true;
     };
-  }, [
-    ownerCompanyId,
-    borrowerCompanyId,
-    month,
-    year,
-  ]);
+ }, [
+  ownerCompanyId,
+  borrowerCompanyId,
+  month,
+  year,
+  assetInvoiceGroup,
+]);
 
   const monthOptions = [
     "Januari",
@@ -128,12 +134,13 @@ const [savedInvoiceNo, setSavedInvoiceNo] = useState("");
     setError("");
 
     try {
-      const result = await createAssetInvoice(
-        ownerCompanyId,
-        borrowerCompanyId,
-        month,
-        year
-      );
+     const result = await createAssetInvoice(
+      ownerCompanyId,
+      borrowerCompanyId,
+      month,
+      year,
+      assetInvoiceGroup
+    );
 
       setSavedInvoiceNo(result.invoice.invoice_no);
     } catch (err) {
@@ -223,6 +230,31 @@ const [savedInvoiceNo, setSavedInvoiceNo] = useState("");
                 className="h-11 w-full rounded-xl border px-3"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">
+              Kategori invoice
+            </label>
+
+            <select
+              value={assetInvoiceGroup}
+             onChange={(event) => {
+              setAssetInvoiceGroup(
+                event.target.value as AssetInvoiceGroup
+              );
+              setSavedInvoiceNo("");
+              setError("");
+            }}
+              className="h-11 w-full rounded-xl border bg-white px-3"
+            >
+              <option value="GENSET_VEHICLE">
+                Genset + Kendaraan
+              </option>
+              <option value="OTHER">
+                Other (Asset lainnya)
+              </option>
+            </select>
           </div>
 
           {loading && (
