@@ -63,9 +63,9 @@ export function IPManagementTable({
             <th className="p-3 text-left">
               Device
             </th>
-            <th className="p-3 text-left">
+            {/* <th className="p-3 text-left">
               Keterangan
-            </th>
+            </th> */}
 
 
             <th className="p-3 text-left">
@@ -112,9 +112,9 @@ export function IPManagementTable({
               <td className="p-3">
                 {item.device}
               </td>
-               <td className="p-3">
+               {/* <td className="p-3">
                 {item.keterangan}
-              </td>
+              </td> */}
 
               <td className="p-3">
                 {item.ip_terkini}
@@ -134,10 +134,10 @@ export function IPManagementTable({
                 {item.fungsional}
               </td>
 
-              <td className="p-3">
+              <td className="p-3 hidden  md:table-cell">
                 {item.isp_utama || "-"}</td>
 
-              <td className="p-3">
+              <td className="p-3 hidden  md:table-cell">
                 {item.isp_backup || "-"}</td>
 
               <td className="p-3 hidden md:table-cell">

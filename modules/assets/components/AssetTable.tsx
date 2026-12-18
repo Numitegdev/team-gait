@@ -1,11 +1,16 @@
 "use client";
+
+import { useState } from "react";
 import {
   Eye,
   Pencil,
   Trash2,
   Printer,
 } from "lucide-react";
-import { printAssetLabel } from "../utils/asset-label";
+import {
+  printAssetLabel,
+  printAssetLabels,
+} from "../utils/asset-label";
 import { AssetListItem } from "../types/AssetListItem";
 import {
   canEditAsset,
@@ -49,6 +54,7 @@ function getWarrantyInfo(
     today.getMonth(),
     today.getDate()
   );
+
 
   const parts = warrantyUntil.split("-").map(Number);
 
@@ -172,6 +178,69 @@ export default function AssetTable({
 
 }: AssetTableProps) {
 
+  const [isBulkPrintMode, setIsBulkPrintMode] =
+  useState(false);
+
+  const [selectedAssets, setSelectedAssets] = useState<
+  Record<number, AssetListItem>
+>({});
+
+const selectedAssetList = Object.values(selectedAssets);
+
+const allVisibleSelected =
+  assets.length > 0 &&
+  assets.every((asset) => Boolean(selectedAssets[asset.id]));
+
+function handleToggleAsset(asset: AssetListItem) {
+  setSelectedAssets((previous) => {
+    const next = { ...previous };
+
+    if (next[asset.id]) {
+      delete next[asset.id];
+    } else {
+      next[asset.id] = asset;
+    }
+
+    return next;
+  });
+}
+
+function handleToggleAllVisible() {
+  setSelectedAssets((previous) => {
+    const next = { ...previous };
+
+    if (allVisibleSelected) {
+      assets.forEach((asset) => {
+        delete next[asset.id];
+      });
+    } else {
+      assets.forEach((asset) => {
+        next[asset.id] = asset;
+      });
+    }
+
+    return next;
+  });
+}
+
+async function handlePrintSelected() {
+  if (selectedAssetList.length === 0) return;
+
+  try {
+    await printAssetLabels(selectedAssetList);
+
+    setSelectedAssets({});
+  } catch (error) {
+    console.error("Gagal mencetak barcode:", error);
+
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Gagal mencetak barcode asset."
+    );
+  }
+}
+
 async function handlePrintLabel(asset: AssetListItem) {
   try {
     await printAssetLabel(asset);
@@ -236,8 +305,63 @@ async function handlePrintLabel(asset: AssetListItem) {
 
     <>
 
-      {/* Desktop */}
+<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
+  <div>
+    <p className="font-semibold text-gray-800">
+      {selectedAssetList.length} asset dipilih
+    </p>
+    <p className="text-xs text-gray-500">
+      Pilih beberapa asset untuk mencetak barcode sekaligus.
+    </p>
+  </div>
 
+  <div className="flex flex-wrap gap-2">
+    <button
+      type="button"
+      onClick={() => setSelectedAssets({})}
+      disabled={selectedAssetList.length === 0}
+      className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-40"
+    >
+      Batalkan pilihan
+    </button>
+
+    <button
+      type="button"
+      onClick={handlePrintSelected}
+      disabled={selectedAssetList.length === 0}
+      className="flex items-center gap-2 rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <Printer size={17} />
+      Cetak Barcode Terpilih ({selectedAssetList.length})
+    </button>
+  </div>
+</div>
+
+
+
+      {/* Desktop */}
+ <div className="mb-4 flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            setIsBulkPrintMode((previous) => {
+              if (previous) {
+                setSelectedAssets({});
+              }
+
+              return !previous;
+            });
+          }}
+          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            isBulkPrintMode
+              ? "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+              : "bg-blue-600 text-white hover:bg-blue-700"
+          }`}
+        >
+          <Printer size={17} />
+          {isBulkPrintMode ? "Keluar Mode Cetak Massal" : "Cetak Massal"}
+        </button>
+      </div>
       <div
         className="
           hidden
@@ -248,6 +372,7 @@ async function handlePrintLabel(asset: AssetListItem) {
           lg:block
         "
       >
+     
 
         <table
           className="
@@ -261,12 +386,22 @@ async function handlePrintLabel(asset: AssetListItem) {
               bg-gray-100
             "
           >
+           <tr>
 
-            <tr>
+   {isBulkPrintMode && (
+  <th className="p-3 text-center">
+    <input
+      type="checkbox"
+      checked={allVisibleSelected}
+      onChange={handleToggleAllVisible}
+      aria-label="Pilih semua asset yang tampil"
+      className="h-4 w-4 cursor-pointer"
+    />
+  </th>
+)}
 
-              <th className="p-3 text-left">
-
-                Asset Code
+            <th className="p-3 text-left">
+              Asset Code
 
               </th>
 
@@ -318,18 +453,24 @@ async function handlePrintLabel(asset: AssetListItem) {
 
             {assets.map((asset) => (
 
-              <tr
-                key={asset.id}
-                className="
-                  border-t
-                  hover:bg-gray-50
-                "
-              >
+             <tr
+              key={asset.id}
+              className="border-t hover:bg-gray-50"
+            >
+    {isBulkPrintMode && (
+  <td className="p-3 text-center">
+    <input
+      type="checkbox"
+      checked={Boolean(selectedAssets[asset.id])}
+      onChange={() => handleToggleAsset(asset)}
+      aria-label={`Pilih ${asset.asset_code}`}
+      className="h-4 w-4 cursor-pointer"
+    />
+  </td>
+)}
 
-                <td className="p-3">
-
-                  {asset.asset_code}
-
+              <td className="p-3">
+                {asset.asset_code}
                 </td>
 
                 <td className="p-3">
@@ -498,6 +639,20 @@ async function handlePrintLabel(asset: AssetListItem) {
               p-4
             "
           >
+
+          <div className="mb-3 flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={Boolean(selectedAssets[asset.id])}
+              onChange={() => handleToggleAsset(asset)}
+              aria-label={`Pilih ${asset.asset_code}`}
+              className="h-4 w-4 cursor-pointer"
+            />
+
+            <span className="text-xs text-gray-500">
+              Pilih untuk cetak barcode
+            </span>
+          </div>
 
             <div
               className="
