@@ -250,6 +250,7 @@ export async function uploadCompletionPhoto(file: File) {
     throw error;
   }
 
+  
   const { data } = supabase.storage
     .from("driver_photos")
     .getPublicUrl(fileName);
