@@ -290,8 +290,8 @@ export default function SavedAssetInvoiceDetail({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/50 p-3 sm:p-6">
-      <div className="mx-auto my-4 max-w-5xl rounded-2xl bg-white p-4 shadow-xl sm:p-8">
+    <div className="invoice-print-overlay fixed inset-0 z-[100] overflow-y-auto bg-black/50 p-3 sm:p-6">
+      <div className="invoice-print-container mx-auto my-4 max-w-5xl rounded-2xl bg-white p-4 shadow-xl sm:p-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <h2 className="text-lg font-bold">
             Detail Invoice Asset
@@ -557,65 +557,111 @@ export default function SavedAssetInvoiceDetail({
         )}
       </div>
 
-      <style jsx global>{`
-        @media print {
 
+<style jsx global>{`
+  @media print {
+    @page {
+      size: A4;
+      margin: 12mm;
+    }
 
-          #saved-asset-invoice-print .invoice-summary-section {
-            break-inside: avoid !important;
-            page-break-inside: avoid !important;
-          }
+    html,
+    body {
+      width: auto !important;
+      height: auto !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
 
-          @page {
-            size: A4;
-            margin: 12mm;
-          }
+    /* Sembunyikan semua elemen halaman */
+    body * {
+      visibility: hidden !important;
+    }
 
-          body * {
-            visibility: hidden !important;
-          }
+    /* Tampilkan hanya isi dokumen invoice */
+    #saved-asset-invoice-print,
+    #saved-asset-invoice-print * {
+      visibility: visible !important;
+    }
 
-          #saved-asset-invoice-print,
-          #saved-asset-invoice-print * {
-            visibility: visible !important;
-          }
+    /* Lepaskan invoice dari batas modal */
+    #saved-asset-invoice-print {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      display: block !important;
+      width: 100% !important;
+      max-width: none !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      color: #111 !important;
+      background: #fff !important;
+      font-size: 10pt;
+    }
 
-          #saved-asset-invoice-print {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            color: #111 !important;
-            background: #fff !important;
-            font-size: 10pt;
-          }
+    .invoice-print-overlay,
+    .invoice-print-container {
+      position: static !important;
+      width: auto !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #fff !important;
+      box-shadow: none !important;
+    }
 
-          #saved-asset-invoice-print table {
-            width: 100%;
-            table-layout: fixed;
-            border-collapse: collapse;
-          }
+    /* Tabel dapat berlanjut ke halaman berikutnya */
+    #saved-asset-invoice-print table {
+      width: 100% !important;
+      table-layout: fixed;
+      border-collapse: collapse;
+      page-break-inside: auto !important;
+      break-inside: auto !important;
+    }
 
-          #saved-asset-invoice-print th,
-          #saved-asset-invoice-print td {
-            padding: 6px 4px;
-            overflow-wrap: anywhere;
-          }
+    #saved-asset-invoice-print thead {
+      display: table-header-group;
+    }
 
-          #saved-asset-invoice-print tr {
-            break-inside: avoid;
-          }
+    #saved-asset-invoice-print tbody {
+      display: table-row-group;
+    }
 
-          #saved-asset-invoice-print img {
-            print-color-adjust: exact;
-            -webkit-print-color-adjust: exact;
-          }
+    #saved-asset-invoice-print th,
+    #saved-asset-invoice-print td {
+      padding: 6px 4px;
+      overflow-wrap: anywhere;
+    }
 
-          .print\\:hidden {
-            display: none !important;
-          }
-        }
-      `}</style>
+    /* Hindari baris item terpotong */
+    #saved-asset-invoice-print tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    #saved-asset-invoice-print img {
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    /* Bagian ringkasan tetap bersama */
+    #saved-asset-invoice-print .invoice-summary-section {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    .print\\:hidden {
+      display: none !important;
+    }
+  }
+`}</style>
+
     </div>
   );
 }
